@@ -44,6 +44,6 @@ python3 docs/check_examples.py
 - `test/test_plugin.py` asserts one score for each hop, for any chunk size.
 - `test/test_inference.py` asserts that `log_fbank` gives the same values as `python_speech_features`.
 - `test/test_e2e.py` asserts that OPM finds the entry point and that the real clips give the expected detections.
-- `.github/workflows/opm-check.yml` fails when OPM does not find the plugin or its interface is not valid.
+- `.github/workflows/opm-check.yml` reports if OPM finds the plugin and if its interface is valid. It does not fail on these results, so read the report. `test/test_e2e.py` is the check that fails when OPM does not find the entry point.
 - Do not edit `version.py` by hand.
 - `docs/check_examples.py` compares the documentation with the source. Run it after a change to a config key, a default, a reference or an error message.

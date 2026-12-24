@@ -59,7 +59,7 @@ To use the `mycroft` reference, name the entry `mycroft`, or set `"wakeword": "m
 
 ## Use a reference file
 
-Set `reference_file` to a `*_ref.json` file that EfficientWord-Net makes with `python -m eff_word_net.generate_reference`. The file must hold 4 or more `embeddings`. Its `model_type` must be `resnet_50_arc`.
+Set `reference_file` to a `*_ref.json` file that EfficientWord-Net makes with `python -m eff_word_net.generate_reference`. The file must hold 4 or more `embeddings`. If the file has a `model_type` key, its value must be `resnet_50_arc`.
 
 ## How the plugin scores audio
 
@@ -99,7 +99,7 @@ The listener writes `Failed to load hotword` to its log when the plugin raises o
 | `EfficientWord-Net needs at least` | `samples` holds fewer than 4 recordings. |
 | `only 16-bit PCM WAV is supported` | A recording has another sample width. |
 | `expected at least` | The reference file holds fewer than 4 embeddings. |
-| `is not supported` | The `model_type` of the reference file is not `resnet_50_arc`. |
+| `is not supported` | The reference file has a `model_type` other than `resnet_50_arc`. |
 | `threshold must be between 0 and 1` | `threshold` is 0 or less, or 1 or more. |
 | `EfficientWord-Net model not found` | The `model` path is not a file. A default `model` key in the entry also causes this error. |
 
