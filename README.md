@@ -58,7 +58,7 @@ To use your own wake word, put 4 or more WAV recordings of it in a folder. Set `
 }
 ```
 
-The listener loads a hotword entry that has `"active": true`. Without an `active` key, it loads only the entries that `listener.wake_word`, `listener.stand_up_word` and `listener.stop_word` name.
+The listener loads a hotword entry that has `"active": true`. Without an `active` key, it loads only the entries that `listener.wake_word` and `listener.stand_up_word` name. A prerelease of `ovos-dinkum-listener` also loads the entry that `listener.stop_word` names. With the stable release, set `"active": true` on a stop word.
 
 Give your entry a name that the default `mycroft.conf` does not have. OpenVoiceOS merges an entry with the default entry of the same name, so the default keys stay. For example, the default `hey_mycroft` entry has a `model` URL. This plugin reads `model` as a file path, so it fails to load. The listener then tries the `fallback_ww` engine of that entry.
 
