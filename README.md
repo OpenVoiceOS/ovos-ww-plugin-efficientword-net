@@ -1,75 +1,116 @@
 # ovos-ww-plugin-efficientword-net
+<!-- agent-hint
+covers: install, configuration keys and a Python example of the EfficientWord-Net wake word plugin
+source: ovos_ww_plugin_efficientword/__init__.py, pyproject.toml, test/test_e2e.py
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/index.md
+-->
 
-An OVOS wake-word plugin for [EfficientWord-Net](https://github.com/Ant-Brain/EfficientWord-Net), a few-shot hotword detector. You give it 4 or more recordings of a wake word, and it detects that word. It needs no training.
+This [OpenVoiceOS](https://github.com/OpenVoiceOS) wake word plugin runs [EfficientWord-Net](https://github.com/Ant-Brain/EfficientWord-Net), a few-shot hotword detector. You give it 4 or more recordings of a wake word, and it detects that word. It needs no training.
 
-The plugin embeds the last 1.5 s of audio with EfficientWord-Net's ResNet-50 ArcFace model and compares the embedding with the embeddings of your recordings. A detection is a score of 0.7 or more, where the score is `(cosine similarity + 1) / 2` against the closest recording.
+The plugin compares the last 1.5 s of audio with reference embeddings of the wake word. It has 7 bundled references, or it makes references from your recordings.
 
 ## Install
 
 ```bash
-pip install --pre ovos-ww-plugin-efficientword-net
+uv pip install --prerelease=allow ovos-ww-plugin-efficientword-net
 ```
 
-The plugin needs only `onnxruntime` and `numpy`. It carries the quantized EfficientWord-Net model (22 MB) and the upstream sample references, so it works offline and does not install PyAudio.
+Use `--prerelease=allow` because each release of the plugin on PyPI is a prerelease. Run the command in the environment that runs OpenVoiceOS, then restart OpenVoiceOS.
+
+The package contains the quantized EfficientWord-Net model (22 MB) and the references. The plugin needs no internet connection. It has no language setting.
 
 ## Configuration
 
-Use one of the bundled wake words: `alexa`, `balloon`, `computer`, `lights_off`, `lights_on`, `mobile` or `mycroft`.
+Add these blocks to `mycroft.conf`. This example uses the bundled reference `computer`:
 
 ```json
-"hotwords": {
-  "computer": {
-    "module": "ovos-ww-plugin-efficientword-net",
-    "listen": true
-  }
-},
-"listener": {"wake_word": "computer"}
-```
-
-Or give your own recordings: a folder of 16-bit WAV files, one wake word per file, at least 4 files. Any sample rate works.
-
-```json
-"hotwords": {
-  "hey_computer": {
-    "module": "ovos-ww-plugin-efficientword-net",
-    "samples": "~/wakewords/hey_computer",
-    "listen": true
+{
+  "listener": {
+    "wake_word": "computer"
+  },
+  "hotwords": {
+    "computer": {
+      "module": "ovos-ww-plugin-efficientword-net",
+      "listen": true
+    }
   }
 }
 ```
 
-| Key | Default | Meaning |
+The bundled references are `alexa`, `balloon`, `computer`, `lights_off`, `lights_on`, `mobile` and `mycroft`.
+
+To use your own wake word, put 4 or more WAV recordings of it in a folder. Set `samples` to that folder:
+
+```json
+{
+  "listener": {
+    "wake_word": "hey_computer"
+  },
+  "hotwords": {
+    "hey_computer": {
+      "module": "ovos-ww-plugin-efficientword-net",
+      "samples": "~/wakewords/hey_computer",
+      "listen": true
+    }
+  }
+}
+```
+
+The listener loads a hotword entry that has `"active": true`. Without an `active` key, it loads only the entries that `listener.wake_word` and `listener.stand_up_word` name. A prerelease of `ovos-dinkum-listener` also loads the entry that `listener.stop_word` names. With the stable release, set `"active": true` on a stop word.
+
+Give your entry a name that the default `mycroft.conf` does not have. OpenVoiceOS merges an entry with the default entry of the same name, so the default keys stay. For example, the default `hey_mycroft` entry has a `model` URL. This plugin reads `model` as a file path, so it fails to load. The listener then tries the `fallback_ww` engine of that entry.
+
+The plugin reads these keys from the hotword entry:
+
+| Key | Default | Effect |
 |---|---|---|
-| `wakeword` | key phrase, spaces as `_` | Name of a bundled reference |
-| `samples` | | Folder or list of WAV recordings; replaces the bundled reference |
-| `reference_file` | | A `*_ref.json` file made by EfficientWord-Net's `generate_reference` |
-| `threshold` | `0.7` | Minimum score for a detection, between 0 and 1 |
-| `hop_seconds` | `0.5` | Audio between two scores |
-| `relaxation_seconds` | `2.0` | Audio after a detection with no new detection |
-| `model` | bundled quantized model | Path to another EfficientWord-Net ResNet-50 ArcFace ONNX file |
+| `wakeword` | the hotword name, with `_` for spaces | Selects a bundled reference. |
+| `samples` | none | A folder of WAV recordings, or a list of WAV paths. It overrides `reference_file` and `wakeword`. |
+| `reference_file` | none | An EfficientWord-Net `*_ref.json` file. It overrides `wakeword`. |
+| `threshold` | `0.7` | The minimum score for a detection. It is more than 0 and less than 1. |
+| `hop_seconds` | `0.5` | The audio between two scores, in seconds. Use 1.5 or less. |
+| `relaxation_seconds` | `2.0` | The audio after a detection that gives no second detection, in seconds. |
+| `model` | the bundled quantized model | The path of an EfficientWord-Net ResNet-50 ArcFace ONNX file. |
 
-## Measured results
+## Example
 
-Each clip was streamed through the plugin with 1 s of silence before and after it, in chunks of 1024 samples, with the default settings and the bundled references.
+Run this example from a clone of this repository, which contains the recording. It streams one recording of "alexa" through the engine and counts the detections:
 
-| Wake word | Positive clips detected | Other clips detected |
-|---|---|---|
-| computer | 103 of 120 human recordings ([community dataset](https://huggingface.co/datasets/OpenVoiceOS/ovos-community-wakewords-dataset)); 93 of 120 synthetic "hey computer" | 1 of 300 speech clips ([not-wake-words-speech-en](https://huggingface.co/datasets/TigreGotico/not-wake-words-speech-en)), 0 of 60 human "athena", 0 of 120 synthetic "alexa" |
-| alexa | 119 of 120 synthetic ([synthetic-wakewords](https://huggingface.co/datasets/OpenVoiceOS/synthetic-wakewords)) | 0 of 300 speech clips ([not-wake-words-speech-en](https://huggingface.co/datasets/TigreGotico/not-wake-words-speech-en)), 0 of 120 human "computer" |
+```python
+import numpy as np
+from ovos_ww_plugin_efficientword import EfficientWordHotwordPlugin, read_wav
 
-300 one-second speech clips are not enough to estimate false activations per hour. Measure on your own audio before you use a wake word.
+engine = EfficientWordHotwordPlugin("alexa", {"wakeword": "alexa"})
+silence = np.zeros(8000, dtype=np.float32)
+audio = np.concatenate([silence, read_wav("test/clips/alexa_human.wav"), silence])
+pcm = (audio * 32767).astype(np.int16).tobytes()
 
-The quantized model gives scores within 0.005 of the full-precision model on the upstream recordings. One score takes about 50 ms on a laptop CPU, and the plugin scores every `hop_seconds`. Increase `hop_seconds` on slow hardware.
+detections = 0
+for i in range(0, len(pcm), 2048):
+    engine.update(pcm[i:i + 2048])
+    detections += engine.found_wake_word()
+print(detections)
+```
 
-## Limits
+The test `test/test_e2e.py` asserts one detection for this audio:
 
-- Detection quality depends on the recordings. Record in the room and with the microphone that the device uses.
-- The bundled references are English words.
-- A wake word longer than 1.5 s does not fit in the window.
+```text
+1
+```
+
+## Documentation
+
+| Page | What you get there |
+|---|---|
+| [Wake words](docs/wake-words.md) | Recordings, bundled references, scores, tuning and load errors |
+| [Use from Python](docs/python.md) | The engine class, its methods and how to read scores |
+| [Wake-word plugins (OVOS technical manual)](https://openvoiceos.github.io/beta-technical-manual/wake-word-plugins/) | How the listener uses hotword entries, and the other wake word plugins |
 
 ## Credits
 
-EfficientWord-Net is by ANT-BRaiN, Apache-2.0. The plugin carries its model, its sample references and a numpy version of its inference code. See [NOTICE](NOTICE) for the changes.
+EfficientWord-Net is by ANT-BRaiN, Apache-2.0. The plugin contains its model, its sample references and a numpy version of its inference code. [NOTICE](NOTICE) lists the changes. The filterbank code follows [python_speech_features](https://github.com/jameslyons/python_speech_features), MIT.
 
 Report problems at [the issue tracker](https://github.com/OpenVoiceOS/ovos-ww-plugin-efficientword-net/issues).
 
@@ -78,3 +119,7 @@ Report problems at [the issue tracker](https://github.com/OpenVoiceOS/ovos-ww-pl
 [![NGI0 Commons Fund](ngi.png)](https://nlnet.nl/project/OpenVoiceOS)
 
 This project was funded through the [NGI0 Commons Fund](https://nlnet.nl/commonsfund), a fund established by [NLnet](https://nlnet.nl) with financial support from the European Commission's [Next Generation Internet](https://ngi.eu) programme, under the aegis of DG Communications Networks, Content and Technology under grant agreement No [101135429](https://cordis.europa.eu/project/id/101135429).
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
